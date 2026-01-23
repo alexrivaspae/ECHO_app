@@ -1,0 +1,1149 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#0a0e27">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>🌍 Echo Location</title>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+            -webkit-touch-callout: none;
+            -webkit-user-select: none;
+            user-select: none;
+        }
+        input, textarea { -webkit-user-select: text; user-select: text; }
+        :root {
+            --bg-dark: #0a0e27;
+            --bg-card: #151b3d;
+            --accent-cyan: #00fff2;
+            --accent-purple: #b794f6;
+            --accent-pink: #ff6ec7;
+            --text-primary: #ffffff;
+            --text-secondary: #8b95c9;
+            --glow-cyan: 0 0 20px rgba(0, 255, 242, 0.4);
+        }
+        body {
+            font-family: 'Space Mono', monospace;
+            background: var(--bg-dark);
+            color: var(--text-primary);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+        .bg-grid {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background-image: linear-gradient(rgba(0, 255, 242, 0.03) 1px, transparent 1px),
+                             linear-gradient(90deg, rgba(0, 255, 242, 0.03) 1px, transparent 1px);
+            background-size: 50px 50px;
+            animation: gridMove 20s linear infinite;
+            pointer-events: none;
+            z-index: 0;
+        }
+        @keyframes gridMove {
+            0% { transform: translate(0, 0); }
+            100% { transform: translate(50px, 50px); }
+        }
+        .container {
+            position: relative;
+            z-index: 1;
+            max-width: 600px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+            animation: fadeIn 0.8s ease-out;
+        }
+        .logo {
+            font-family: 'Orbitron', monospace;
+            font-size: 36px;
+            font-weight: 900;
+            background: linear-gradient(135deg, var(--accent-cyan), var(--accent-purple));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 8px;
+            letter-spacing: 2px;
+            animation: pulse 3s ease-in-out infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.8; }
+        }
+        .tagline {
+            color: var(--text-secondary);
+            font-size: 12px;
+            letter-spacing: 3px;
+            text-transform: uppercase;
+        }
+        .nav-tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 25px;
+            padding: 8px;
+            background: var(--bg-card);
+            border-radius: 20px;
+            border: 1px solid rgba(0, 255, 242, 0.2);
+        }
+        .nav-tab {
+            flex: 1;
+            padding: 12px 8px;
+            background: transparent;
+            border: none;
+            color: var(--text-secondary);
+            font-family: 'Space Mono', monospace;
+            font-size: 11px;
+            font-weight: 700;
+            cursor: pointer;
+            border-radius: 14px;
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+        }
+        .nav-tab.active {
+            background: linear-gradient(135deg, var(--accent-cyan), var(--accent-purple));
+            color: var(--bg-dark);
+            box-shadow: 0 4px 15px rgba(0, 255, 242, 0.3);
+        }
+        .card {
+            background: var(--bg-card);
+            border-radius: 20px;
+            padding: 25px;
+            margin-bottom: 20px;
+            border: 1px solid rgba(0, 255, 242, 0.15);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+            animation: slideUp 0.5s ease-out;
+        }
+        .card::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0;
+            height: 3px;
+            background: linear-gradient(90deg, var(--accent-cyan), var(--accent-purple), var(--accent-pink));
+        }
+        @keyframes slideUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        .card-title {
+            font-family: 'Orbitron', monospace;
+            font-size: 18px;
+            font-weight: 700;
+            color: var(--accent-cyan);
+            margin-bottom: 18px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .card-title::before {
+            content: '▸';
+            color: var(--accent-purple);
+            font-size: 24px;
+        }
+        .status-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+        .status-item {
+            background: rgba(0, 255, 242, 0.05);
+            padding: 12px;
+            border-radius: 12px;
+            border: 1px solid rgba(0, 255, 242, 0.2);
+        }
+        .status-label {
+            font-size: 10px;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 6px;
+        }
+        .status-value {
+            font-size: 16px;
+            font-weight: 700;
+            color: var(--accent-cyan);
+            font-family: 'Orbitron', monospace;
+        }
+        .status-value.active {
+            color: var(--accent-pink);
+            animation: blink 2s ease-in-out infinite;
+        }
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        .btn {
+            width: 100%;
+            padding: 16px;
+            border: none;
+            border-radius: 14px;
+            font-family: 'Orbitron', monospace;
+            font-size: 14px;
+            font-weight: 700;
+            cursor: pointer;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            transition: all 0.3s ease;
+        }
+        .btn-primary {
+            background: linear-gradient(135deg, var(--accent-cyan), var(--accent-purple));
+            color: var(--bg-dark);
+            box-shadow: var(--glow-cyan);
+        }
+        .btn-primary:hover {
+            box-shadow: 0 6px 25px rgba(0, 255, 242, 0.5);
+            transform: translateY(-2px);
+        }
+        .btn-danger {
+            background: linear-gradient(135deg, #ff4d6d, #c9184a);
+            color: white;
+        }
+        .btn-secondary {
+            background: rgba(0, 255, 242, 0.1);
+            color: var(--accent-cyan);
+            border: 2px solid var(--accent-cyan);
+        }
+        .btn:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+        .record-btn {
+            width: 120px;
+            height: 120px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #ff4d6d, #c9184a);
+            border: 4px solid rgba(255, 77, 109, 0.3);
+            margin: 20px auto;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 8px 30px rgba(255, 77, 109, 0.4);
+            touch-action: manipulation;
+        }
+        .record-btn:active { transform: scale(0.95); }
+        .record-btn.recording {
+            animation: recordPulse 1.5s ease-in-out infinite;
+        }
+        @keyframes recordPulse {
+            0%, 100% { box-shadow: 0 8px 30px rgba(255, 77, 109, 0.4); }
+            50% { box-shadow: 0 8px 50px rgba(255, 77, 109, 0.8); transform: scale(1.05); }
+        }
+        .record-icon {
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            background: white;
+            transition: all 0.3s ease;
+        }
+        .recording .record-icon {
+            border-radius: 8px;
+            width: 40px;
+            height: 40px;
+        }
+        .input-group { margin-bottom: 20px; }
+        .input-label {
+            font-size: 11px;
+            color: var(--accent-cyan);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 8px;
+            display: block;
+        }
+        .input-field {
+            width: 100%;
+            padding: 14px;
+            background: rgba(0, 255, 242, 0.05);
+            border: 2px solid rgba(0, 255, 242, 0.2);
+            border-radius: 12px;
+            color: var(--text-primary);
+            font-family: 'Space Mono', monospace;
+            font-size: 14px;
+            transition: all 0.3s ease;
+        }
+        .input-field:focus {
+            outline: none;
+            border-color: var(--accent-cyan);
+            box-shadow: var(--glow-cyan);
+            background: rgba(0, 255, 242, 0.1);
+        }
+        .audio-visualizer {
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+            gap: 3px;
+            height: 60px;
+            margin: 20px 0;
+        }
+        .visualizer-bar {
+            width: 4px;
+            background: linear-gradient(to top, var(--accent-cyan), var(--accent-purple));
+            border-radius: 2px;
+            animation: visualize 0.5s ease-in-out infinite;
+        }
+        .visualizer-bar:nth-child(1) { animation-delay: 0s; }
+        .visualizer-bar:nth-child(2) { animation-delay: 0.1s; }
+        .visualizer-bar:nth-child(3) { animation-delay: 0.2s; }
+        .visualizer-bar:nth-child(4) { animation-delay: 0.3s; }
+        .visualizer-bar:nth-child(5) { animation-delay: 0.2s; }
+        .visualizer-bar:nth-child(6) { animation-delay: 0.1s; }
+        @keyframes visualize {
+            0%, 100% { height: 10px; }
+            50% { height: 50px; }
+        }
+        .echo-list {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+        .echo-item {
+            background: rgba(0, 255, 242, 0.05);
+            padding: 18px;
+            border-radius: 14px;
+            border: 1px solid rgba(0, 255, 242, 0.2);
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        .echo-item:hover {
+            background: rgba(0, 255, 242, 0.1);
+            border-color: var(--accent-cyan);
+            transform: translateX(5px);
+        }
+        .echo-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        .echo-type {
+            font-size: 10px;
+            padding: 4px 10px;
+            background: var(--accent-purple);
+            color: white;
+            border-radius: 12px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            font-weight: 700;
+        }
+        .echo-distance {
+            font-size: 12px;
+            color: var(--accent-cyan);
+            font-weight: 700;
+        }
+        .echo-title {
+            font-size: 14px;
+            font-weight: 700;
+            color: var(--text-primary);
+            margin-bottom: 6px;
+        }
+        .echo-meta {
+            font-size: 11px;
+            color: var(--text-secondary);
+            display: flex;
+            gap: 15px;
+        }
+        .notification {
+            position: fixed;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%) translateY(-120px);
+            background: var(--bg-card);
+            padding: 16px 24px;
+            border-radius: 14px;
+            border: 2px solid var(--accent-cyan);
+            box-shadow: var(--glow-cyan), 0 10px 40px rgba(0, 0, 0, 0.5);
+            z-index: 1000;
+            font-weight: 700;
+            transition: transform 0.4s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+            max-width: 90%;
+            pointer-events: none;
+        }
+        .notification.show {
+            transform: translateX(-50%) translateY(0);
+        }
+        .empty-state {
+            text-align: center;
+            padding: 40px 20px;
+            color: var(--text-secondary);
+        }
+        .empty-state .icon {
+            font-size: 64px;
+            margin-bottom: 20px;
+            opacity: 0.3;
+        }
+        .empty-state h3 {
+            font-family: 'Orbitron', monospace;
+            color: var(--accent-cyan);
+            margin-bottom: 10px;
+        }
+        .tab-content {
+            display: none;
+            animation: fadeIn 0.4s ease-out;
+        }
+        .tab-content.active {
+            display: block;
+        }
+        .spinner {
+            width: 40px;
+            height: 40px;
+            border: 4px solid rgba(0, 255, 242, 0.2);
+            border-top-color: var(--accent-cyan);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 20px auto;
+        }
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div class="bg-grid"></div>
+    <div class="notification" id="notification"></div>
+    
+    <div class="container">
+        <div class="header">
+            <div class="logo">ECHO LOCATION</div>
+            <div class="tagline">Graffiti Sonoro Geolocalizado</div>
+        </div>
+
+        <div class="nav-tabs">
+            <button class="nav-tab active" onclick="switchTab('crear')">📍 Crear</button>
+            <button class="nav-tab" onclick="switchTab('descubrir')">🔍 Descubrir</button>
+            <button class="nav-tab" onclick="switchTab('perfil')">👤 Perfil</button>
+        </div>
+
+        <!-- Tab: Crear -->
+        <div id="tab-crear" class="tab-content active">
+            <div class="card">
+                <div class="card-title">Tu Ubicación Actual</div>
+                <div class="status-grid">
+                    <div class="status-item">
+                        <div class="status-label">Latitud</div>
+                        <div class="status-value" id="currentLat">--.----</div>
+                    </div>
+                    <div class="status-item">
+                        <div class="status-label">Longitud</div>
+                        <div class="status-value" id="currentLng">--.----</div>
+                    </div>
+                    <div class="status-item">
+                        <div class="status-label">Precisión</div>
+                        <div class="status-value" id="accuracy">-- m</div>
+                    </div>
+                    <div class="status-item">
+                        <div class="status-label">Estado GPS</div>
+                        <div class="status-value" id="gpsStatus">Inactivo</div>
+                    </div>
+                </div>
+                <button class="btn btn-primary" id="getLocationBtn" onclick="getLocation()">📍 Obtener Ubicación</button>
+            </div>
+
+            <div class="card">
+                <div class="card-title">Grabar Tu Echo</div>
+                <div class="record-btn" id="recordBtn" onclick="toggleRecordingSimple()">
+                    <div class="record-icon"></div>
+                </div>
+                <div class="audio-visualizer" id="visualizer" style="display: none;">
+                    <div class="visualizer-bar"></div>
+                    <div class="visualizer-bar"></div>
+                    <div class="visualizer-bar"></div>
+                    <div class="visualizer-bar"></div>
+                    <div class="visualizer-bar"></div>
+                    <div class="visualizer-bar"></div>
+                </div>
+                <div style="text-align: center; margin-bottom: 20px;">
+                    <div id="recordStatus" style="color: var(--text-secondary); font-size: 13px; font-weight: 700;">
+                        Toca el botón para INICIAR grabación
+                    </div>
+                    <div id="recordTimer" style="color: var(--accent-cyan); font-size: 32px; font-family: 'Orbitron', monospace; font-weight: 700; margin-top: 8px;">
+                        00:00
+                    </div>
+                </div>
+
+                <div class="input-group">
+                    <label class="input-label">Título del Echo</label>
+                    <input type="text" class="input-field" id="echoTitle" placeholder="Ej: Mi lugar favorito" maxlength="50">
+                </div>
+
+                <div class="input-group">
+                    <label class="input-label">Tipo de Echo</label>
+                    <select class="input-field" id="echoType">
+                        <option value="mensaje">💬 Mensaje</option>
+                        <option value="musica">🎵 Música</option>
+                        <option value="poesia">📖 Poesía</option>
+                        <option value="secreto">🤫 Secreto</option>
+                        <option value="historia">📜 Historia</option>
+                        <option value="broma">😂 Broma</option>
+                    </select>
+                </div>
+
+                <div class="input-group">
+                    <label class="input-label">Radio de Audición</label>
+                    <select class="input-field" id="echoRadius">
+                        <option value="5">5 metros</option>
+                        <option value="10">10 metros</option>
+                        <option value="25" selected>25 metros</option>
+                        <option value="50">50 metros</option>
+                        <option value="100">100 metros</option>
+                    </select>
+                </div>
+
+                <div class="input-group">
+                    <label class="input-label">Duración</label>
+                    <select class="input-field" id="echoDuration">
+                        <option value="1">1 día</option>
+                        <option value="7" selected>7 días</option>
+                        <option value="30">30 días</option>
+                        <option value="365">1 año</option>
+                        <option value="999999">Permanente</option>
+                    </select>
+                </div>
+
+                <button class="btn btn-primary" id="publishBtn" onclick="publishEcho()" disabled>🌍 Publicar Echo</button>
+            </div>
+        </div>
+
+        <!-- Tab: Descubrir -->
+        <div id="tab-descubrir" class="tab-content">
+            <div class="card">
+                <div class="card-title">Ecos Cercanos</div>
+                <div class="status-grid" style="margin-bottom: 20px;">
+                    <div class="status-item">
+                        <div class="status-label">Ecos Detectados</div>
+                        <div class="status-value" id="echosCount">0</div>
+                    </div>
+                    <div class="status-item">
+                        <div class="status-label">Más Cercano</div>
+                        <div class="status-value" id="closestEcho">-- m</div>
+                    </div>
+                </div>
+                <button class="btn btn-secondary" onclick="scanForEchos()" id="scanBtn">🔍 Escanear Área</button>
+            </div>
+
+            <div class="card">
+                <div class="card-title">Lista de Ecos</div>
+                <div class="echo-list" id="echoList">
+                    <div class="empty-state">
+                        <div class="icon">🔍</div>
+                        <h3>No hay ecos cerca</h3>
+                        <p>Escanea el área o muévete a otra ubicación</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tab: Perfil -->
+        <div id="tab-perfil" class="tab-content">
+            <div class="card">
+                <div class="card-title">Tus Estadísticas</div>
+                <div class="status-grid">
+                    <div class="status-item">
+                        <div class="status-label">Ecos Creados</div>
+                        <div class="status-value" id="echosCreated">0</div>
+                    </div>
+                    <div class="status-item">
+                        <div class="status-label">Ecos Descubiertos</div>
+                        <div class="status-value" id="echosFound">0</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-title">Tus Ecos</div>
+                <div class="echo-list" id="myEchosList">
+                    <div class="empty-state">
+                        <div class="icon">🎤</div>
+                        <h3>No has creado ecos aún</h3>
+                        <p>Ve a la pestaña Crear para dejar tu primer echo</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ============================================
+        // CONFIGURACIÓN DEL BACKEND
+        // ============================================
+        
+        const API_URL = 'PEGA_AQUI_TU_URL_DE_GOOGLE_APPS_SCRIPT';
+        const USE_BACKEND = true; // true = usa backend, false = solo local
+        
+        // ============================================
+        // ESTADO GLOBAL
+        // ============================================
+        
+        let currentLocation = null;
+        let isRecording = false;
+        let mediaRecorder = null;
+        let audioChunks = [];
+        let recordedAudio = null;
+        let recordingStartTime = null;
+        let timerInterval = null;
+        let discoveredEchos = [];
+        let myEchosCount = 0;
+        let audioContext, analyser, microphone, animationFrameId;
+        let isTogglingRecording = false;
+        
+        // ============================================
+        // FUNCIONES DE API
+        // ============================================
+        
+        async function createEchoInBackend(echo) {
+            try {
+                const response = await fetch(API_URL + '?action=createEcho', {
+                    method: 'POST',
+                    body: JSON.stringify(echo)
+                });
+                const data = await response.json();
+                return data;
+            } catch (error) {
+                console.error('Error creando echo:', error);
+                return null;
+            }
+        }
+        
+        async function getNearbyEchosFromBackend(lat, lng, maxDistance = 1000) {
+            try {
+                const url = `${API_URL}?action=getNearbyEchos&lat=${lat}&lng=${lng}&maxDistance=${maxDistance}`;
+                const response = await fetch(url);
+                const data = await response.json();
+                return data.data || [];
+            } catch (error) {
+                console.error('Error obteniendo ecos cercanos:', error);
+                return [];
+            }
+        }
+        
+        async function incrementPlayCount(echoId) {
+            try {
+                const response = await fetch(API_URL + '?action=incrementPlays', {
+                    method: 'POST',
+                    body: JSON.stringify({ id: echoId })
+                });
+                return await response.json();
+            } catch (error) {
+                console.error('Error incrementando reproducciones:', error);
+                return null;
+            }
+        }
+        
+        async function getAllEchosFromBackend() {
+            try {
+                const url = `${API_URL}?action=getEchos`;
+                const response = await fetch(url);
+                const data = await response.json();
+                return data.data || [];
+            } catch (error) {
+                console.error('Error obteniendo todos los ecos:', error);
+                return [];
+            }
+        }
+        
+        // ============================================
+        // NAVEGACIÓN
+        // ============================================
+        
+        function switchTab(tabName) {
+            document.querySelectorAll('.nav-tab').forEach(tab => tab.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
+            
+            event.target.classList.add('active');
+            document.getElementById('tab-' + tabName).classList.add('active');
+            
+            if (tabName === 'descubrir') {
+                renderEchoList();
+            } else if (tabName === 'perfil') {
+                renderMyEchos();
+            }
+        }
+        
+        // ============================================
+        // GEOLOCALIZACIÓN
+        // ============================================
+        
+        async function getLocation() {
+            const btn = document.getElementById('getLocationBtn');
+            btn.disabled = true;
+            btn.innerHTML = '<div class="spinner"></div>';
+            
+            document.getElementById('gpsStatus').textContent = 'Buscando...';
+            document.getElementById('gpsStatus').classList.add('active');
+
+            if (!navigator.geolocation) {
+                showNotification('❌ Geolocalización no disponible');
+                btn.disabled = false;
+                btn.innerHTML = '📍 Obtener Ubicación';
+                return;
+            }
+
+            navigator.geolocation.getCurrentPosition(
+                (position) => {
+                    currentLocation = {
+                        lat: position.coords.latitude,
+                        lng: position.coords.longitude,
+                        accuracy: position.coords.accuracy
+                    };
+                    
+                    document.getElementById('currentLat').textContent = currentLocation.lat.toFixed(6);
+                    document.getElementById('currentLng').textContent = currentLocation.lng.toFixed(6);
+                    document.getElementById('accuracy').textContent = Math.round(currentLocation.accuracy) + ' m';
+                    document.getElementById('gpsStatus').textContent = 'Activo';
+                    
+                    btn.disabled = false;
+                    btn.innerHTML = '✅ Ubicación Obtenida';
+                    
+                    showNotification('📍 Ubicación obtenida correctamente');
+                    
+                    setTimeout(() => {
+                        btn.innerHTML = '🔄 Actualizar Ubicación';
+                    }, 2000);
+                },
+                (error) => {
+                    showNotification('❌ Error al obtener ubicación: ' + error.message);
+                    btn.disabled = false;
+                    btn.innerHTML = '📍 Reintentar';
+                    document.getElementById('gpsStatus').textContent = 'Error';
+                    document.getElementById('gpsStatus').classList.remove('active');
+                }
+            );
+        }
+        
+        // ============================================
+        // GRABACIÓN DE AUDIO
+        // ============================================
+        
+        async function toggleRecordingSimple() {
+            if (isTogglingRecording) {
+                console.log('⚠️ Ya procesando click anterior...');
+                return;
+            }
+            
+            isTogglingRecording = true;
+            
+            try {
+                if (!isRecording) {
+                    await startRecording();
+                } else {
+                    stopRecording();
+                }
+            } finally {
+                setTimeout(() => {
+                    isTogglingRecording = false;
+                }, 300);
+            }
+        }
+        
+        async function startRecording() {
+            try {
+                console.log('🎤 Iniciando grabación...');
+                
+                if (navigator.vibrate) navigator.vibrate(50);
+                
+                const constraints = {
+                    audio: {
+                        echoCancellation: false,
+                        noiseSuppression: false,
+                        autoGainControl: false,
+                        sampleRate: 44100
+                    }
+                };
+                
+                const stream = await navigator.mediaDevices.getUserMedia(constraints);
+                console.log('✅ Stream obtenido');
+                
+                await new Promise(resolve => setTimeout(resolve, 500));
+                
+                isRecording = true;
+                recordingStartTime = Date.now();
+                document.getElementById('recordBtn').classList.add('recording');
+                document.getElementById('recordStatus').textContent = '🔴 GRABANDO - Toca para DETENER';
+                document.getElementById('visualizer').style.display = 'flex';
+                
+                audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                analyser = audioContext.createAnalyser();
+                analyser.fftSize = 256;
+                microphone = audioContext.createMediaStreamSource(stream);
+                microphone.connect(analyser);
+                
+                updateAudioLevel();
+                
+                timerInterval = setInterval(updateTimer, 100);
+                
+                let options = {};
+                if (MediaRecorder.isTypeSupported('audio/mp4')) {
+                    options.mimeType = 'audio/mp4';
+                } else if (MediaRecorder.isTypeSupported('audio/webm')) {
+                    options.mimeType = 'audio/webm';
+                }
+                
+                mediaRecorder = new MediaRecorder(stream, options);
+                audioChunks = [];
+                
+                mediaRecorder.ondataavailable = (event) => {
+                    if (event.data.size > 0) {
+                        audioChunks.push(event.data);
+                    }
+                };
+                
+                mediaRecorder.onstop = async () => {
+                    if (animationFrameId) cancelAnimationFrame(animationFrameId);
+                    if (microphone) microphone.disconnect();
+                    if (audioContext) audioContext.close();
+                    
+                    stream.getTracks().forEach(track => track.stop());
+                    
+                    if (audioChunks.length === 0) {
+                        showNotification('❌ No se grabó audio');
+                        return;
+                    }
+                    
+                    const mimeType = mediaRecorder.mimeType || 'audio/webm';
+                    const audioBlob = new Blob(audioChunks, { type: mimeType });
+                    
+                    if (audioBlob.size < 1000) {
+                        showNotification('❌ Grabación muy corta');
+                        return;
+                    }
+                    
+                    const reader = new FileReader();
+                    reader.readAsDataURL(audioBlob);
+                    reader.onloadend = () => {
+                        recordedAudio = reader.result;
+                        document.getElementById('publishBtn').disabled = false;
+                        const sizeKB = Math.round(audioBlob.size / 1024);
+                        showNotification(`✅ Audio grabado (${sizeKB}KB)`);
+                    };
+                };
+                
+                mediaRecorder.start();
+                showNotification('🎤 Grabando - Toca de nuevo para detener');
+                
+            } catch (error) {
+                console.error('❌ Error:', error);
+                showNotification('❌ Error al acceder al micrófono');
+                isRecording = false;
+                document.getElementById('recordBtn').classList.remove('recording');
+                document.getElementById('recordStatus').textContent = 'Toca el botón para INICIAR grabación';
+                document.getElementById('visualizer').style.display = 'none';
+            }
+        }
+        
+        function stopRecording() {
+            console.log('🛑 Deteniendo grabación...');
+            
+            if (!mediaRecorder || !isRecording) return;
+            
+            isRecording = false;
+            
+            if (navigator.vibrate) navigator.vibrate([30, 50, 30]);
+            
+            if (timerInterval) {
+                clearInterval(timerInterval);
+                timerInterval = null;
+            }
+            
+            recordingStartTime = null;
+            
+            try {
+                mediaRecorder.stop();
+                document.getElementById('recordBtn').classList.remove('recording');
+                document.getElementById('recordStatus').textContent = '⏹️ Procesando audio...';
+                document.getElementById('visualizer').style.display = 'none';
+            } catch (error) {
+                console.error('❌ Error al detener:', error);
+            }
+        }
+        
+        function updateTimer() {
+            if (!recordingStartTime || !isRecording) {
+                if (timerInterval) {
+                    clearInterval(timerInterval);
+                    timerInterval = null;
+                }
+                return;
+            }
+            
+            const elapsed = Date.now() - recordingStartTime;
+            const seconds = Math.floor(elapsed / 1000);
+            const ms = Math.floor((elapsed % 1000) / 100);
+            
+            document.getElementById('recordTimer').textContent = `${String(seconds).padStart(2, '0')}:${ms}`;
+            
+            if (seconds >= 30) {
+                stopRecording();
+                showNotification('⏱️ Tiempo máximo alcanzado (30s)');
+            }
+        }
+        
+        function updateAudioLevel() {
+            if (!analyser || !isRecording) return;
+            
+            const dataArray = new Uint8Array(analyser.frequencyBinCount);
+            analyser.getByteFrequencyData(dataArray);
+            
+            let sum = 0;
+            for (let i = 0; i < dataArray.length; i++) {
+                sum += dataArray[i];
+            }
+            const normalizedLevel = sum / dataArray.length / 255;
+            
+            const bars = document.querySelectorAll('.visualizer-bar');
+            bars.forEach((bar) => {
+                const barHeight = 10 + (normalizedLevel * 50) + (Math.random() * 10);
+                bar.style.height = barHeight + 'px';
+            });
+            
+            animationFrameId = requestAnimationFrame(updateAudioLevel);
+        }
+        
+        // ============================================
+        // PUBLICAR ECHO
+        // ============================================
+        
+        async function publishEcho() {
+            if (!currentLocation) {
+                showNotification('❌ Primero obtén tu ubicación');
+                return;
+            }
+            
+            if (!recordedAudio) {
+                showNotification('❌ Primero graba un audio');
+                return;
+            }
+            
+            const title = document.getElementById('echoTitle').value || 'Echo sin título';
+            const type = document.getElementById('echoType').value;
+            const radius = parseInt(document.getElementById('echoRadius').value);
+            const duration = parseInt(document.getElementById('echoDuration').value);
+            
+            const echo = {
+                title,
+                type,
+                radius,
+                duration,
+                location: currentLocation,
+                audio: recordedAudio,
+                userId: 'user_' + Date.now()
+            };
+            
+            const publishBtn = document.getElementById('publishBtn');
+            publishBtn.disabled = true;
+            publishBtn.textContent = '⏳ Publicando...';
+            
+            if (USE_BACKEND) {
+                const result = await createEchoInBackend(echo);
+                
+                if (result && result.success) {
+                    myEchosCount++;
+                    showNotification('🎉 Echo publicado en el servidor!');
+                } else {
+                    showNotification('❌ Error al publicar');
+                }
+            } else {
+                showNotification('⚠️ Backend desactivado - Activa USE_BACKEND');
+            }
+            
+            document.getElementById('echoTitle').value = '';
+            document.getElementById('recordTimer').textContent = '00:00';
+            document.getElementById('recordStatus').textContent = 'Toca el botón para INICIAR grabación';
+            publishBtn.textContent = '🌍 Publicar Echo';
+            publishBtn.disabled = true;
+            recordedAudio = null;
+            
+            updateStats();
+        }
+        
+        // ============================================
+        // ESCANEAR ECOS
+        // ============================================
+        
+        function calculateDistance(lat1, lng1, lat2, lng2) {
+            const R = 6371000;
+            const dLat = (lat2 - lat1) * Math.PI / 180;
+            const dLng = (lng2 - lng1) * Math.PI / 180;
+            const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
+                     Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                     Math.sin(dLng/2) * Math.sin(dLng/2);
+            const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+            return R * c;
+        }
+        
+        async function scanForEchos() {
+            if (!currentLocation) {
+                showNotification('❌ Primero obtén tu ubicación');
+                return;
+            }
+            
+            const btn = document.getElementById('scanBtn');
+            btn.disabled = true;
+            btn.innerHTML = '🔍 Escaneando...';
+            
+            let nearbyEchos = [];
+            
+            if (USE_BACKEND) {
+                nearbyEchos = await getNearbyEchosFromBackend(
+                    currentLocation.lat,
+                    currentLocation.lng,
+                    1000
+                );
+            } else {
+                showNotification('⚠️ Backend desactivado');
+            }
+            
+            discoveredEchos = nearbyEchos;
+            
+            document.getElementById('echosCount').textContent = nearbyEchos.length;
+            
+            if (nearbyEchos.length > 0) {
+                const closest = Math.round(nearbyEchos[0].distance);
+                document.getElementById('closestEcho').textContent = closest + ' m';
+            } else {
+                document.getElementById('closestEcho').textContent = '-- m';
+            }
+            
+            renderEchoList();
+            
+            btn.disabled = false;
+            btn.innerHTML = '🔍 Escanear Área';
+            
+            if (nearbyEchos.length > 0) {
+                showNotification(`🎉 ${nearbyEchos.length} echo(s) detectado(s)!`);
+            } else {
+                showNotification('😔 No hay ecos cerca');
+            }
+        }
+        
+        // ============================================
+        // RENDERIZAR ECOS
+        // ============================================
+        
+        function renderEchoList() {
+            const list = document.getElementById('echoList');
+            
+            if (discoveredEchos.length === 0) {
+                list.innerHTML = `
+                    <div class="empty-state">
+                        <div class="icon">🔍</div>
+                        <h3>No hay ecos cerca</h3>
+                        <p>Escanea el área o muévete a otra ubicación</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            const typeEmojis = {
+                mensaje: '💬',
+                musica: '🎵',
+                poesia: '📖',
+                secreto: '🤫',
+                historia: '📜',
+                broma: '😂'
+            };
+            
+            list.innerHTML = discoveredEchos.map(echo => {
+                const distance = Math.round(echo.distance);
+                const daysLeft = Math.ceil((echo.expiresAt - Date.now()) / (1000 * 60 * 60 * 24));
+                
+                return `
+                    <div class="echo-item" onclick="playEcho('${echo.id}')">
+                        <div class="echo-header">
+                            <div class="echo-type">${typeEmojis[echo.type]} ${echo.type}</div>
+                            <div class="echo-distance">${distance}m ${echo.inRange ? '✅' : '🔒'}</div>
+                        </div>
+                        <div class="echo-title">${echo.title}</div>
+                        <div class="echo-meta">
+                            <span>${daysLeft}d restantes</span>
+                            <span>${echo.plays} reproducciones</span>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+        
+        function renderMyEchos() {
+            const list = document.getElementById('myEchosList');
+            list.innerHTML = `
+                <div class="empty-state">
+                    <div class="icon">📊</div>
+                    <h3>Has creado ${myEchosCount} echo(s)</h3>
+                    <p>Tus ecos están en el servidor y visibles para todos</p>
+                </div>
+            `;
+        }
+        
+        // ============================================
+        // REPRODUCIR ECHO
+        // ============================================
+        
+        async function playEcho(echoId) {
+            const echo = discoveredEchos.find(e => e.id == echoId);
+            if (!echo) return;
+            
+            if (!echo.inRange) {
+                showNotification('❌ Debes estar más cerca para escuchar este echo');
+                return;
+            }
+            
+            showNotification(`▶️ Reproduciendo: ${echo.title}`);
+            
+            if (USE_BACKEND) {
+                await incrementPlayCount(echoId);
+            }
+        }
+        
+        // ============================================
+        // ESTADÍSTICAS
+        // ============================================
+        
+        function updateStats() {
+            document.getElementById('echosCreated').textContent = myEchosCount;
+            document.getElementById('echosFound').textContent = discoveredEchos.length;
+        }
+        
+        // ============================================
+        // NOTIFICACIONES
+        // ============================================
+        
+        function showNotification(message) {
+            const notification = document.getElementById('notification');
+            notification.textContent = message;
+            notification.classList.add('show');
+            
+            setTimeout(() => {
+                notification.classList.remove('show');
+            }, 3000);
+        }
+        
+        // ============================================
+        // INICIALIZACIÓN
+        // ============================================
+        
+        window.addEventListener('load', () => {
+            if (!USE_BACKEND || !API_URL || API_URL.includes('PEGA_AQUI')) {
+                showNotification('⚠️ Configura API_URL en el código');
+            }
+            
+            setTimeout(() => {
+                getLocation();
+            }, 500);
+            
+            updateStats();
+        });
+    </script>
+</body>
+</html>
